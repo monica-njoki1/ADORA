@@ -6,6 +6,7 @@ from flask import Flask, request, jsonify
 from flask_cors import CORS 
 from dotenv import load_dotenv
 
+load_dotenv()
 
 BASE_DIR = Path(__file__).parent
 OLLAMA_URL= os.getenv("OLLAMA_URL","http://localhost:11434")
@@ -22,6 +23,29 @@ CORS(app)
 @app.get("/health")
 def health():
     return jsonify({"status":"ok","model":MODEL})
+
+@app.post("/chat")
+def chat():
+    data = request.get_json(silent = True) or {}
+    messages = data.get("messages", [])
+    if not isinstance(messages, list) or not messages:
+        return jsonify({"error": "message must be a non-empty list"}), 400
+    # return jsonify({"reply": f"I got{len(messages)} message(s)"})
+
+    clean = []
+    for m in messages:
+        if isinstance(m, dict) and m.get("role") in ("user", "assistant") and m.get("content"):
+            clean.append({"role": m["role"], "content": str(m["content"])})
+
+    clean = clean[-MAX_HISTORY:]
+    
+    # return jsonify({"reply": f"I kept {len(clean)} message(s)"})
+    playload = {
+        "model": MODEL,
+        "messages": [{"role": "system", "content": SYSTEM_PROMPT}] + clean,
+        "stream": False
+    }
+
 
 
 if __name__ == "__main__":
