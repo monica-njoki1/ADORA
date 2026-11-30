@@ -10,7 +10,7 @@ load_dotenv()
 
 BASE_DIR = Path(__file__).parent
 OLLAMA_URL= os.getenv("OLLAMA_URL","http://localhost:11434")
-MODEL = os.getenv("OLLAMA_MODEL", "llama3.2.3b")
+MODEL = os.getenv("OLLAMA_MODEL", "llama3.2:3b")
 PORT = int(os.getenv("PORT", 5000))
 MAX_HISTORY = 20
 
@@ -40,12 +40,20 @@ def chat():
     clean = clean[-MAX_HISTORY:]
     
     # return jsonify({"reply": f"I kept {len(clean)} message(s)"})
-    playload = {
+    payload = {
         "model": MODEL,
         "messages": [{"role": "system", "content": SYSTEM_PROMPT}] + clean,
         "stream": False
     }
-
+    try:
+        r = requests.post(f"{OLLAMA_URL}/api/chat", json = payload, timeout = 120)
+        r.raise_for_status()
+        reply = r.json()["message"]["content"]
+        return jsonify({"reply": reply})
+    except requests.exceptions.ConnectionError:
+        return jsonify({"error": "can't reach ollama. Is it running?"}), 503
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
 
 
 if __name__ == "__main__":
